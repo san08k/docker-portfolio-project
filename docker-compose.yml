@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  # 1. The Node.js Application Service
+  app:
+    build: . # Build the image from the Dockerfile in the current directory
+    container_name: visitor-app
+    ports:
+      - "3000:3000" # Map host port 3000 to container port 3000
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER} # Use variables from .env file
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    depends_on:
+      - db
+      - cache
+
+  # 2. The PostgreSQL Database Service
+  db:
+    image: postgres:15-alpine # Use an official PostgreSQL image
+    container_name: postgres-db
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+     - db-data:/var/lib/postgresql/data # Persist database data on the host machine
+
+  # 3. The Redis Caching Service
+  cache:
+    image: redis:7-alpine # Use an official Redis image
+    container_name: redis-cache
+
+  # 4. The Adminer Database Management UI
+  adminer:
+    image: adminer
+    container_name: adminer-ui
+    ports:
+      - "8080:8080" # Map host port 8080 to container port 8080
+
+# Define the named volume for data persistence
+volumes:
+ db-data:
