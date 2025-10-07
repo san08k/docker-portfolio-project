@@ -1,14 +1,15 @@
 const express = require('express');
 const { createClient } = require('redis');
 const { Pool } = require('pg');
+const cors = require('cors'); // Import the cors package
 
 // --- Configuration ---
 const PORT = 3000;
 const app = express();
+app.use(cors()); // Enable CORS for all routes
 
 // --- Redis Client Setup ---
 const redisClient = createClient({
-  // The 'cache' name comes from our docker-compose service name
   url: 'redis://cache'
 });
 redisClient.on('error', (err) => console.log('Redis Client Error', err));
@@ -16,39 +17,39 @@ redisClient.on('error', (err) => console.log('Redis Client Error', err));
 // --- PostgreSQL Client Setup ---
 const pgClient = new Pool({
   user: process.env.POSTGRES_USER,
-  host: 'db', // The 'db' name comes from our docker-compose service name
+  host: 'db',
   database: process.env.POSTGRES_DB,
   password: process.env.POSTGRES_PASSWORD,
   port: 5432,
 });
-
-// Create table for visit logs if it doesn't exist
 pgClient.on('connect', (client) => {
   client
     .query('CREATE TABLE IF NOT EXISTS visits (visit_time TIMESTAMP)')
     .catch((err) => console.error('Error creating table!', err.stack));
 });
 
-
 // --- Middleware & Routes ---
-app.get('/', async (req, res) => {
+
+// Original route for basic testing
+app.get('/', (req, res) => {
+  res.send('<h1>Backend is running</h1>');
+});
+
+// NEW: API endpoint to get and increment visit count
+app.get('/api/visits', async (req, res) => {
   try {
-    // Increment visitor count in Redis
     let visits = await redisClient.get('visits');
     if (visits === null) {
       visits = 0;
     }
-    await redisClient.set('visits', parseInt(visits) + 1);
-
-    // Log the visit timestamp to Postgres
+    const newVisits = parseInt(visits) + 1;
+    await redisClient.set('visits', newVisits);
     await pgClient.query('INSERT INTO visits(visit_time) VALUES(NOW())');
-
-    res.send(`<h1>Hello! You are visitor number ${parseInt(visits) + 1}.</h1>`);
+    res.json({ visits: newVisits });
   } catch (e) {
-    res.status(500).send('<h1>Something went wrong! Could not connect to services.</h1><p>' + e.message + '</p>');
+    res.status(500).json({ error: e.message });
   }
 });
-
 
 // --- Start Server ---
 const startApp = async () => {
